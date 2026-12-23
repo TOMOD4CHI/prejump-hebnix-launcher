@@ -1,0 +1,9 @@
+name = "Prejump Launcher"
+version = "1.0.0"
+entry = "main.lua"
+
+# The browser extension drops launch requests in this folder. The plugin can
+# read nothing else outside its own directory. install.ps1 creates the folder
+# (it must exist before Hebnix loads the plugin).
+[permissions]
+read_roots = ["%USERPROFILE%/Downloads/HebnixPrejump"]
