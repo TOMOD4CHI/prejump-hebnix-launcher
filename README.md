@@ -13,25 +13,21 @@
    pick the `browser-extension` folder.
 4. In the browser's download settings, turn off **Ask where to save each file**.
 
-## Record the menu route (once)
-
-Neither Rocket League nor Hebnix has a command to open a pack by code. The plugin replays your own
-key presses instead. In the plugin's settings press **Record**, then use only the keyboard:
-
-1. At the Rocket League main menu, press F8.
-2. Go to the box where you enter a pack code. Press F8.
-3. Type any pack code. Press F8.
-4. Start the pack. Press F8 if recording does not end by itself.
-
-Record it again if a game update moves the menus. If keys get missed, raise **Slow down key presses**.
-
 ## Use
 
-F7 opens the search window. After pressing Launch there or in the browser, switch to the Rocket League
-main menu; the pack opens from there. A request is dropped after 2 minutes.
+F7 opens the search window.
 
-Hebnix blocks these key presses during a match, and freeplay and training count as one, so leave to the
-main menu first. Losing focus stops a launch.
+1. In Rocket League, open the Training Browser (Play > Training > Custom Training), so **Enter Code** is on screen.
+2. Press Launch in the search window or in the browser. Coming from the browser, switch back to the game.
+3. Click **Enter Code** (or press X on a controller). The plugin types the code and starts the pack.
+
+Neither Rocket League nor Hebnix has a command to open a pack by code, and the arrow keys, Tab
+and Page Down do not reach Enter Code, which is why that click is yours. The first click in the game after a launch counts as
+Enter Code, so do not click anything else first. If the click is not noticed, press F8 once the code box is open.
+
+Escape cancels, and a launch is dropped after 2 minutes without the click. Hebnix blocks key presses
+during a match, and freeplay counts as one, so launches are refused there. Losing focus while the code
+is typed stops the launch.
 
 ## How the browser reaches the plugin
 

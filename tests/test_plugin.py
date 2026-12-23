@@ -80,7 +80,8 @@ class Host:
     def tap(self, key):
         self.down.add(key); self.run(0.1); self.down.discard(key); self.run(0.3)
 
-    def event(self, kind): self.p[b"on_game_event"](kind.encode(), None)
+    def click(self): self.tap("left mouse button")
+
     def keys(self): return [k for _, k in self.sent]
 
     def ui(self, callback, click=None, text=""):
@@ -112,64 +113,59 @@ class Host:
         return status
 
 
-ROUTE = json.dumps({"nav": [["down", 0.5], ["enter", 1.0]], "confirm": [["enter", 0.5]]})
-EXPECTED = ["down", "enter", "c", "num 1", "num 4", "d", "num -", "num 1", "num 6", "a", "num 4", "num -",
+EXPECTED = ["c", "num 1", "num 4", "d", "num -", "num 1", "num 6", "a", "num 4", "num -",
             "num 3", "num 5", "num 9", "num 8", "num -", "d", "e", "c", "e", "enter"]
 
 def request(host_t=1000.0, id="a", code=CODE, **kw):
     return json.dumps({"v": 1, "id": id, "code": code, "name": "flip reset", "sentAt": host_t * 1000, **kw}).encode()
 
-def test_record_then_launch():
-    h = Host(); h.focused = True
-    h.ui("on_settings", "Record")
-    h.tap("f8"); h.tap("down"); h.run(1); h.tap("enter"); h.tap("f8")
-    for c in "abcd": h.tap(c)                       # typing a code is not part of the route
-    h.tap("f8"); h.tap("enter"); h.in_match = True; h.run(1)   # pack opens: recording ends itself
-    saved = json.loads(h.store["route"])
-    assert [k for k, _ in saved["nav"]] == ["down", "enter"] and [k for k, _ in saved["confirm"]] == ["enter"], saved
-    assert 1.2 < saved["nav"][1][1] < 1.7, saved
-    assert h.sent == []
-    h.in_match = False; h.event("GameLeft")
-    h.file = request(h.t); h.run(4); assert h.sent == [], "must let the menu load"
-    h.run(10); assert h.keys() == EXPECTED, h.keys()
+def test_types_after_the_click():
+    for bind in ("left mouse button", "controller_x", "f8"):
+        h = Host(); h.focused = h.window = True; h.file = request(h.t); h.run(20)
+        assert h.sent == [] and not h.window and "Click Enter Code" in h.toasts[-1], "must wait for the player"
+        h.tap(bind); h.run(3); assert h.keys() == EXPECTED, h.keys()
+        h.click(); h.run(5); assert len(h.sent) == len(EXPECTED), "only one click counts"
 
-def test_mouse_only_recording_is_rejected():
-    h = Host(); h.focused = True; h.ui("on_settings", "Record")
-    for _ in range(4): h.tap("f8")
-    assert "route" not in h.store and "Nothing recorded" in h.toasts[-1]
+def test_clicks_that_do_not_count():
+    h = Host(); h.focused = True; h.down.add("left mouse button"); h.file = request(h.t); h.run(5)
+    assert not h.sent, "button held since before"
+    h.down.clear(); h.run(1); h.focused = False; h.click(); h.run(2); assert not h.sent, "other program"
+    h.focused = True; h.click(); h.run(2); assert not h.sent, "the click that switches to the game"
+    h.gui = True; h.click(); h.run(2); h.gui = False; assert not h.sent, "click on Hebnix"
+    h.run(1); h.click(); h.run(3); assert h.keys() == EXPECTED
 
-def test_browser_request_waits_for_focus():
-    h = Host({"route": ROUTE}); h.file = request(h.t); h.run(5)
-    assert h.sent == []; h.focused = True; h.run(6); assert h.keys() == EXPECTED, h.keys()
-    h.run(5); assert len(h.sent) == len(EXPECTED), "same request must not run twice"
+def test_waiting_ends():
+    for how in ("timeout", "escape", "match", "button"):
+        h = Host(); h.focused = True; h.file = request(h.t); h.run(2)
+        if how == "timeout": h.run(121)
+        if how == "escape": h.tap("escape")
+        if how == "match": h.in_match = True; h.run(1); h.in_match = False
+        if how == "button": h.ui("on_settings", "Cancel launch")
+        h.run(1); h.click(); h.run(3); assert not h.sent, how
 
-def test_never_in_match_or_podium():
-    h = Host({"route": ROUTE}); h.focused = h.in_match = True; h.file = request(h.t); h.run(10); assert not h.sent
-    h.in_match = False; h.event("MatchEnded"); h.run(10); assert not h.sent
-    h.event("GameLeft"); h.run(5); assert not h.sent; h.run(6); assert h.keys() == EXPECTED
+def test_refused_during_a_match():
+    h = Host(); h.focused = h.in_match = True; h.file = request(h.t); h.run(2)
+    assert "Training Browser first" in h.toasts[-1]
+    h.in_match = False; h.run(1); h.click(); h.run(3); assert not h.sent
 
 def test_focus_loss_aborts():
-    h = Host({"route": ROUTE}); h.focused = True; h.file = request(h.t); h.run(3.0)
+    h = Host(); h.focused = True; h.file = request(h.t); h.run(2); h.click(); h.run(0.7)
     n = len(h.sent); assert 0 < n < len(EXPECTED), n
-    h.focused = False; h.run(1); h.focused = True; h.run(10)
+    h.focused = False; h.run(1); h.focused = True; h.run(1); h.click(); h.run(5)
     assert len(h.sent) == n and "Launch stopped" in h.toasts[-1]
 
 def test_bad_or_old_requests_ignored():
     for f in (request(1000 - 500), request(code="nope"), request(code="up; enter"), b"{broken", b"[]", request(sentAt="x")):
-        h = Host({"route": ROUTE}); h.focused = True; h.file = f; h.run(8); assert not h.sent, f
-    h = Host({"route": ROUTE}, request()); h.focused = True; h.run(8); assert not h.sent, "request from before loading"
-    h = Host({"route": ROUTE, "browser_launch": False}); h.focused = True; h.file = request(); h.run(8); assert not h.sent
-
-def test_expiry_and_no_route():
-    h = Host({"route": ROUTE}); h.file = request(h.t); h.run(130); h.focused = True; h.run(5); assert not h.sent
-    h = Host(); h.focused = True; h.file = request(h.t); h.run(5); assert not h.sent and "Record the menu route" in h.toasts[-1]
+        h = Host(); h.focused = True; h.file = f; h.run(2); h.click(); h.run(3); assert not h.sent, f
+    h = Host({}, request()); h.focused = True; h.run(2); h.click(); h.run(3); assert not h.sent, "request from before loading"
+    h = Host({"browser_launch": False}); h.focused = True; h.file = request(); h.run(2); h.click(); h.run(3); assert not h.sent
 
 def test_no_dashes_option():
-    h = Host({"route": ROUTE, "type_dashes": False}); h.focused = True; h.file = request(h.t); h.run(10)
+    h = Host({"type_dashes": False}); h.focused = True; h.file = request(h.t); h.run(5); h.click(); h.run(3)
     assert h.keys() == [k for k in EXPECTED if k != "num -"]
 
 def test_idle_does_no_repeated_decoding():
-    h = Host({"route": ROUTE, "recent": json.dumps([{"code": CODE, "name": "x"}])}, request())
+    h = Host({"recent": json.dumps([{"code": CODE, "name": "x"}])}, request())
     n = h.decodes; h.run(60)
     for _ in range(100): h.ui("on_window"); h.ui("on_settings")
     assert h.decodes == n, h.decodes - n
@@ -193,7 +189,7 @@ def test_runs_in_lite():
         assert "hebnix." + call not in text, call
 
 def test_live_search():
-    h = Host({"route": ROUTE, "site_version": "outdated"}); h.focused = True
+    h = Host({"site_version": "outdated"}); h.focused = True
     h.ui("on_window", text="flip reset"); h.t += 1
     h.ui("on_window", text="flip reset")            # auto search after typing stops
     assert [h.answer_http() for _ in range(3)] == [409, 200, 200], "stale version, refresh, results"
@@ -204,7 +200,7 @@ def test_live_search():
     h.store.update(rank="Champion", tag="Flip reset", sort="Popular this month")
     h.ui("on_window", "Launch best match", text=""); url = h.http[0][1]
     assert "difficulty=Champion&tags%5B%5D=Flip%20reset&sort=most_popular%7Cmonth" in url, url
-    h.answer_http(); h.run(8)
+    h.answer_http(); h.run(5); h.click(); h.run(3)
     assert len(h.sent) == len(EXPECTED), h.keys()
 
 def test_live_failures_do_not_crash():

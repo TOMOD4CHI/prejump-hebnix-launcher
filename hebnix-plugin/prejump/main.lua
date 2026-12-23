@@ -127,15 +127,12 @@ local function draw_recent(ui)
 end
 
 local function draw_status(ui)
-  ui.colored_label(launcher.has_route() and "#46e6a3" or "#ffb454", launcher.status)
+  ui.colored_label("#46e6a3", launcher.status)
   if launcher.is_busy() and ui.button("Cancel launch") then launcher.cancel() end
 end
 
 local function on_window(ui)
   draw_status(ui)
-  if not launcher.has_route() then
-    ui.label("One-time setup needed: open this plugin's settings and record the menu route")
-  end
   ui.separator()
   query.text = ui.text_input("search_text", "Search, e.g. flip reset")
   query.rank = ui.combo_box("rank", "Rank", site.RANKS)
@@ -176,24 +173,13 @@ local function on_settings(ui)
   draw_status(ui)
   if ui.button("Open pack search") then toggle_window() end
   ui.separator()
-  ui.heading("Menu route (one-time setup)")
-  ui.label("Rocket League has no command to open a pack, so this plugin replays your own key presses.")
-  local m = launcher.marker():upper()
-  ui.label("1. Press Record, then go to the Rocket League main menu and press " .. m)
-  ui.label("2. Using only the keyboard, go to the box where you enter a pack code. Press " .. m)
-  ui.label("3. Type any pack code. Press " .. m)
-  ui.label("4. Start the pack with the keyboard. Press " .. m .. " if it does not finish by itself")
-  if launcher.is_recording() then
-    if ui.button("Stop recording") then launcher.cancel_recording() end
-  elseif ui.button(launcher.has_route() and "Record again" or "Record") then
-    launcher.start_recording()
-  end
-  ui.label("Route: " .. launcher.describe_route())
+  ui.label("In Rocket League, open the Training Browser (Play > Training > Custom Training).")
+  ui.label("Launch a pack, then click Enter Code. The plugin types the code and starts the pack.")
   ui.separator()
   ui.heading("Options")
   bind_row(ui, "window_key", "Search window key", "f7")
-  bind_row(ui, "marker_key", "Recording key", "f8")
-  ui.slider("slowdown", "Slow down key presses", 1, 3, 1)
+  bind_row(ui, "type_key", "Type code key", "f8")
+  ui.label("If your click on Enter Code is not noticed, press the type code key once the code box is open.")
   ui.checkbox("type_dashes", "Type the dashes in pack codes", true)
   ui.checkbox("browser_launch", "Accept launches from the browser extension", true)
 end
@@ -208,14 +194,13 @@ local function tick_binds()
   end
   local down = hebnix.is_bind_pressed(hebnix.get_string("window_key", "f7")) == true
   -- the key is read system-wide, so ignore it while another program has focus
-  if down and not hotkey_down and not launcher.is_recording()
+  if down and not hotkey_down
     and (hebnix.is_gui_open() or launcher.game_state() ~= "unfocused") then toggle_window() end
   hotkey_down = down
 end
 
 return {
   on_load = function()
-    launcher.load()
     load_recent()
     -- a request that was already there is old news, not a new click
     local req = read_request()
@@ -234,7 +219,6 @@ return {
       if hebnix.get_bool("browser_launch", true) then poll_browser() end
     end
   end,
-  on_game_event = function(kind) launcher.on_game_event(kind) end,
   on_http_response = function(id, status, body) site.on_http_response(id, status, body) end,
   on_window = on_window,
   on_settings = on_settings,

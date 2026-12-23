@@ -4,7 +4,7 @@ const input = document.getElementById("code");
 async function launch(code, name) {
   const answer = await chrome.runtime.sendMessage({ type: "launch", code, name });
   statusLine.classList.toggle("error", !answer.ok);
-  statusLine.textContent = answer.ok ? "Sent. Switch to Rocket League's main menu." : answer.error;
+  statusLine.textContent = answer.ok ? "Sent. In Rocket League, click Enter Code." : answer.error;
   if (answer.ok) showRecent();
 }
 
