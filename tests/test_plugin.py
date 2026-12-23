@@ -13,6 +13,7 @@ class Host:
     def __init__(self, store=None, request=None):
         self.t, self.store = 1000.0, dict(store or {})
         self.focused, self.in_match, self.down, self.gui, self.decodes = False, False, set(), False, 0
+        self.fail_after = None
         self.sent, self.toasts, self.http, self.logs = [], [], [], []
         self.file = request
         self.window = False
@@ -51,6 +52,8 @@ class Host:
         if not self.focused: raise RuntimeError("hebnix.input.send requires Rocket League to be focused")
         for k in keys:
             assert k.decode() in VALID_KEYS, k
+            if self.fail_after is not None and len(self.sent) >= self.fail_after:
+                raise RuntimeError("hebnix.input.send stopped because Rocket League lost focus")
             self.sent.append((self.t, k.decode()))
 
     def decode(self, b):
@@ -116,6 +119,8 @@ class Host:
 EXPECTED = ["c", "num 1", "num 4", "d", "num -", "num 1", "num 6", "a", "num 4", "num -",
             "num 3", "num 5", "num 9", "num 8", "num -", "d", "e", "c", "e", "enter"]
 
+CLEAR = ["backspace"] * 24
+
 def request(host_t=1000.0, id="a", code=CODE, **kw):
     return json.dumps({"v": 1, "id": id, "code": code, "name": "flip reset", "sentAt": host_t * 1000, **kw}).encode()
 
@@ -123,8 +128,10 @@ def test_types_after_the_click():
     for bind in ("left mouse button", "controller_x", "f8"):
         h = Host(); h.focused = h.window = True; h.file = request(h.t); h.run(20)
         assert h.sent == [] and not h.window and "Click Enter Code" in h.toasts[-1], "must wait for the player"
-        h.tap(bind); h.run(3); assert h.keys() == EXPECTED, h.keys()
-        h.click(); h.run(5); assert len(h.sent) == len(EXPECTED), "only one click counts"
+        h.tap(bind); h.run(3); assert h.keys() == (CLEAR if bind == "f8" else []) + EXPECTED, h.keys()
+        assert len({t for t, k in h.sent if k != "backspace"}) == 2, "whole code in one call, then enter"
+        n = len(h.sent)
+        h.click(); h.run(5); assert len(h.sent) == n, "only one click counts"
 
 def test_clicks_that_do_not_count():
     h = Host(); h.focused = True; h.down.add("left mouse button"); h.file = request(h.t); h.run(5)
@@ -148,11 +155,22 @@ def test_refused_during_a_match():
     assert "Training Browser first" in h.toasts[-1]
     h.in_match = False; h.run(1); h.click(); h.run(3); assert not h.sent
 
-def test_focus_loss_aborts():
-    h = Host(); h.focused = True; h.file = request(h.t); h.run(2); h.click(); h.run(0.7)
-    n = len(h.sent); assert 0 < n < len(EXPECTED), n
-    h.focused = False; h.run(1); h.focused = True; h.run(1); h.click(); h.run(5)
-    assert len(h.sent) == n and "Launch stopped" in h.toasts[-1]
+def test_f8_retries_an_interrupted_code():
+    for at_once in (True, False):
+        h = Host({"type_at_once": at_once}); h.focused = True; h.file = request(h.t); h.run(2)
+        h.fail_after = 5; h.click(); h.run(3); assert len(h.sent) == 5 and "press F8" in h.toasts[-1], h.toasts
+        h.fail_after = None; h.focused = False; h.tap("f8"); h.focused = True; h.click(); h.run(1200)
+        assert len(h.sent) == 5, "only F8 in the game retries"
+        h.sent.clear(); h.tap("f8"); h.run(3); assert h.keys() == CLEAR + EXPECTED, h.keys()
+        h.sent.clear(); h.tap("f8"); h.run(3); assert h.keys() == CLEAR + EXPECTED, "sent but did not open"
+
+def test_f8_does_nothing_without_a_failed_launch():
+    h = Host(); h.focused = True; h.tap("f8"); h.run(2); assert not h.sent
+    for how in ("opened", "cancelled"):
+        h = Host(); h.focused = True; h.file = request(h.t); h.run(2); h.click()
+        if how == "cancelled": h.ui("on_settings", "Cancel launch")
+        h.run(3); h.in_match = how == "opened"; h.run(2); h.in_match = False
+        h.sent.clear(); h.tap("f8"); h.run(3); assert not h.sent, how
 
 def test_bad_or_old_requests_ignored():
     for f in (request(1000 - 500), request(code="nope"), request(code="up; enter"), b"{broken", b"[]", request(sentAt="x")):

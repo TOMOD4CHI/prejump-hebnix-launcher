@@ -12,11 +12,13 @@ local FOCUS_SETTLE = 0.3    -- the click that switches to the game must not coun
 local CLICK_SETTLE = 0.6    -- the code box needs a moment to open
 local TYPE_GAP = 0.04
 local CONFIRM_GAP = 0.6
+local CLEAR_KEYS = 24       -- backspaces that empty a half-typed code box
 local WAIT_POLL = 0.1       -- how often to check that the game has focus
 local BINDS = {"left mouse button", "controller_x"}
 
 local pending            -- {code, name, expires}: waiting for the click
-local run                -- {keys, i, due, name}: typing
+local run                -- {steps, i, due, name}: typing
+local last               -- {code, name}: what the type key types, never by itself
 local confirm_until      -- waiting for the training session to appear
 local focus_since
 local next_check = 0
@@ -43,9 +45,14 @@ end
 
 -- Every bind is read each time, so a button that was already down never counts.
 local function read_binds()
-  local clicked, cancelled = pressed(M.type_key()), pressed("escape")
+  local typed, cancelled, clicked = pressed(M.type_key()), pressed("escape"), false
   for _, bind in ipairs(BINDS) do clicked = pressed(bind) or clicked end
-  return clicked, cancelled
+  return clicked, typed, cancelled
+end
+
+-- Clicks and keys meant for other programs or for Hebnix itself do not count.
+local function in_game(state)
+  return state == "ready" and not hebnix.is_gui_open() and not hebnix.window.is_open()
 end
 
 function M.type_key() return hebnix.get_string("type_key", "f8") end
@@ -80,51 +87,74 @@ end
 
 function M.cancel()
   if pending or run then M.status = "Launch cancelled" end
-  pending, run, confirm_until = nil, nil, nil
+  pending, run, last, confirm_until = nil, nil, nil, nil
 end
 
-local function begin_typing(t)
-  local keys = M.code_keys(pending.code, hebnix.get_bool("type_dashes", true))
-  keys[#keys + 1] = "enter"
-  run = {keys = keys, i = 1, due = t + CLICK_SETTLE, name = pending.name}
-  M.status = "Typing the code for " .. pending.name
-  pending = nil
+-- Hebnix cannot hold Ctrl, so there is no pasting. Sending every key in one call
+-- is as quick, and leaves next to no time for anything to interrupt it.
+-- `again` means the code box is open already and may hold part of a code.
+local function begin_typing(t, pack, again)
+  local keys = M.code_keys(pack.code, hebnix.get_bool("type_dashes", true))
+  local steps = {}
+  if again then
+    local clear = {}
+    for i = 1, CLEAR_KEYS do clear[i] = "backspace" end
+    steps[1] = {clear, 0.1}
+  end
+  if hebnix.get_bool("type_at_once", true) then
+    steps[#steps + 1] = {keys, again and 0.1 or CLICK_SETTLE}
+  else
+    for i, key in ipairs(keys) do
+      steps[#steps + 1] = {{key}, i > 1 and TYPE_GAP or again and 0.1 or CLICK_SETTLE}
+    end
+  end
+  steps[#steps + 1] = {{"enter"}, CONFIRM_GAP}
+  run = {steps = steps, i = 1, due = t + steps[1][2], name = pack.name}
+  last = {code = pack.code, name = pack.name}
+  pending, confirm_until = nil, nil
+  M.status = "Typing the code for " .. pack.name
 end
 
 local function tick_pending(t)
-  local clicked, cancelled = read_binds()
+  local clicked, typed, cancelled = read_binds()
   if t > pending.expires then
     pending = nil
     return say("Launch cancelled: Enter Code was not clicked")
   end
-  if not (clicked or cancelled) and t < next_check then return end
+  if not (clicked or typed or cancelled) and t < next_check then return end
   next_check = t + WAIT_POLL
   local state = probe()
   if state == "match" then return M.cancel() end
-  -- clicks in other programs or on Hebnix itself are not Enter Code
-  if state == "unfocused" or hebnix.is_gui_open() or hebnix.window.is_open() then
+  if not in_game(state) then
     focus_since = nil
     return
   end
   focus_since = focus_since or t
   if t - focus_since < FOCUS_SETTLE then return end
   if cancelled then return M.cancel() end
-  if clicked then begin_typing(t) end
+  if clicked or typed then begin_typing(t, pending, typed) end
+end
+
+-- The last pack stays saved until it opens, so the type key can type it again.
+local function tick_type_key(t)
+  if pressed(M.type_key()) and in_game(probe()) then begin_typing(t, last, true) end
 end
 
 local function tick_run(t)
   if t < run.due then return end
-  local ok, err = pcall(hebnix.input.send, run.keys[run.i])
+  local ok, err = pcall(hebnix.input.send, table.unpack(run.steps[run.i][1]))
   if not ok then
-    hebnix.log("Launch stopped at key " .. run.i .. ": " .. tostring(err))
+    hebnix.log("Launch stopped at step " .. run.i .. ": " .. tostring(err))
     run = nil
-    return say("Launch stopped: Rocket League lost focus or a match began")
+    pressed(M.type_key())
+    return say("Typing was interrupted. With the code box open, press " .. M.type_key():upper() .. " to type it again")
   end
   run.i = run.i + 1
-  if run.keys[run.i] then
-    run.due = t + (run.i == #run.keys and CONFIRM_GAP or TYPE_GAP)
+  if run.steps[run.i] then
+    run.due = t + run.steps[run.i][2]
   else
-    M.status = "Sent the code for " .. run.name .. ". If it did not open, launch it again"
+    M.status = "Sent the code for " .. run.name .. ". If it did not open, press " .. M.type_key():upper() .. " with the code box open"
+    pressed(M.type_key())
     confirm_until = t + 30
     run = nil
   end
@@ -137,9 +167,11 @@ function M.tick()
   if confirm_until then
     if hebnix.in_match() then
       M.status = "Training pack loaded"
-      confirm_until = nil
+      confirm_until, last = nil, nil
+      return
     elseif t > confirm_until then confirm_until = nil end
   end
+  if last then tick_type_key(t) end
 end
 
 return M
