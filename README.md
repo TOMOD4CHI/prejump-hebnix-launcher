@@ -7,9 +7,9 @@ A Hebnix plugin (`hebnix-plugin/prejump`) that searches prejump.com in a window 
 1. Run `powershell -ExecutionPolicy Bypass -File install.ps1`.
 2. In Hebnix, open Plugins, reload, and turn on **Prejump Launcher**.
 
-The same plugin works in both editions of Hebnix:
+The same plugin works in both editions of Hebnix. What matters is whether the game has the patch:
 
-| | Hebnix Lite | Full Hebnix with the patch |
+| | Without the patch | With the patch |
 |---|---|---|
 | Launch from | the Training Browser | any menu |
 | You do | press Launch, then click Enter Code | press Launch |
@@ -18,7 +18,7 @@ The same plugin works in both editions of Hebnix:
 The plugin finds out by itself: it asks the game to open the pack, and if the game does not answer within
 a second it asks for the click instead.
 
-## Direct launch (full Hebnix only)
+## Direct launch (needs the patch)
 
 The patch (`hebnix-patch/prejump-launch.lua`) makes the game's `LoadReplay` Stats API command accept a pack code.
 It changes one function in Rocket League's `TAGame.upk`. Easy Anti-Cheat runs with the game, and nobody can
@@ -36,11 +36,15 @@ and press up, up, down, down, left, right, left, right in Hebnix (this only work
 If launches still ask for the click, look in `Launch.log`: "missing FileName or Path" means the patch is not applied, and
 lines starting with "Prejump:" show how far a patched launch got.
 
+The patch stays in the game when you switch back to Hebnix Lite, so direct launch keeps working there. Lite does not
+put it back after a game update or a file verify, though; for that, switch to full Hebnix and apply it again.
+Switching to Lite does not remove the patch either.
+
 **Remove** in the same window puts the original function back (with the game closed). After a game update the patch
 may refuse to apply until it is adjusted; the click method keeps working. To stop using direct launch without
 removing the patch, turn it off in the plugin's settings.
 
-## Launch with a click (Lite, or no patch)
+## Launch with a click (no patch)
 
 1. In Rocket League, open the Training Browser (Play > Training > Custom Training), so **Enter Code** is on screen.
 2. Press F7 to open the search window, find a pack and press Launch.

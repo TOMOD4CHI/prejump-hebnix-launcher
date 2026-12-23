@@ -1,9 +1,9 @@
 -- Opens a pack from its code, in one of two ways.
 --
--- Full Hebnix with hebnix-patch/prejump-launch.lua applied: the game opens the pack
--- itself and answers with a PrejumpLaunch event.
+-- With hebnix-patch/prejump-launch.lua in the game: it opens the pack itself and
+-- answers with a PrejumpLaunch event. Applying needs full Hebnix, but it stays on Lite.
 --
--- Hebnix Lite, or no patch: the game ignores that command. Neither its StatsAPI nor
+-- Without the patch: the game ignores that command. Neither its StatsAPI nor
 -- Hebnix has a "load this pack" command, and the arrow keys, Tab and Page Down do not
 -- reach the Enter Code button. So after ANSWER_TTL the launch assumes that button is on
 -- screen: the player clicks it, then we type the code and press Enter.
