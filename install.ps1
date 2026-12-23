@@ -1,5 +1,5 @@
 # Copies the plugin into Hebnix. Safe to run again to update.
-# -Patch also copies the direct launch patch (full Hebnix only). It changes nothing in the
+# -Patch also copies the direct launch patch. It changes nothing in the
 # game until you press Apply in Hebnix.
 param([string]$HebnixDir = "$env:APPDATA\Hebnix", [switch]$Patch)
 $ErrorActionPreference = 'Stop'

@@ -1,7 +1,7 @@
 -- Opens a pack from its code, in one of two ways.
 --
 -- With hebnix-patch/load-training-pack.lua in the game: it opens the pack itself and
--- answers with a TrainingPackLaunch event. Applying needs full Hebnix, but it stays on Lite.
+-- answers with a TrainingPackLaunch event. This works on Hebnix Lite too.
 --
 -- Without the patch: the game ignores that command. Neither its StatsAPI nor
 -- Hebnix has a "load this pack" command, and the arrow keys, Tab and Page Down do not
