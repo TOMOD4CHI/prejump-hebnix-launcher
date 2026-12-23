@@ -7,15 +7,15 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent / "hebnix-plugin" / "preju
 VALID_KEYS = set("abcdefghijklmnopqrstuvwxyz0123456789") | {"up", "down", "left", "right", "enter", "escape",
     "tab", "space", "backspace", "page up", "page down", "home", "end", "f7", "f8", "num -"} | {f"num {i}" for i in range(10)}
 CODE = "C14D-16A4-3598-DECE"
+RECENT = json.dumps([{"code": CODE, "name": "flip reset"}])
 
 
 class Host:
-    def __init__(self, store=None, request=None):
-        self.t, self.store = 1000.0, dict(store or {})
+    def __init__(self, store=None):
+        self.t, self.store = 1000.0, {"recent": RECENT} | (store or {})
         self.focused, self.in_match, self.down, self.gui, self.decodes = False, False, set(), False, 0
         self.fail_after = None
         self.sent, self.toasts, self.http, self.logs = [], [], [], []
-        self.file = request
         self.window = False
         lua = self.lua = lua54.LuaRuntime(unpack_returned_tuples=True, encoding=None)
         self.null = lua.eval("setmetatable({}, {__name='null'})")
@@ -23,7 +23,6 @@ class Host:
         def put(name, fn): h[name.encode()] = fn
         s = lambda b: b.decode() if isinstance(b, bytes) else b
         put("monotonic_seconds", lambda: self.t)
-        put("unix_millis", lambda: self.t * 1000)
         put("log", lambda *a: self.logs.append(a))
         put("toast", lambda text, *_: self.toasts.append(s(text)))
         put("get_string", lambda k, d=None: self.store.get(s(k), s(d)).encode())
@@ -35,7 +34,6 @@ class Host:
         put("json_encode", lambda v: json.dumps(self.to_py(v)).encode())
         put("in_match", lambda: self.in_match)
         put("is_bind_pressed", lambda k: s(k) in self.down)
-        put("read_file", lambda p: self.file)
         put("http_get_async", lambda i, u, hd=None: self.http.append((s(i), s(u), {s(k): s(v) for k, v in hd.items()})))
         put("capture_bind_async", lambda *_: True)
         put("capture_bind_result", lambda: (b"idle", None))
@@ -83,6 +81,7 @@ class Host:
     def tap(self, key):
         self.down.add(key); self.run(0.1); self.down.discard(key); self.run(0.3)
 
+    def launch(self): self.ui("on_window", "Launch")   # the pack in the recent list
     def click(self): self.tap("left mouse button")
 
     def keys(self): return [k for _, k in self.sent]
@@ -121,12 +120,9 @@ EXPECTED = ["c", "num 1", "num 4", "d", "num -", "num 1", "num 6", "a", "num 4",
 
 CLEAR = ["backspace"] * 24
 
-def request(host_t=1000.0, id="a", code=CODE, **kw):
-    return json.dumps({"v": 1, "id": id, "code": code, "name": "flip reset", "sentAt": host_t * 1000, **kw}).encode()
-
 def test_types_after_the_click():
     for bind in ("left mouse button", "controller_x", "f8"):
-        h = Host(); h.focused = h.window = True; h.file = request(h.t); h.run(20)
+        h = Host(); h.focused = h.window = True; h.launch(); h.run(20)
         assert h.sent == [] and not h.window and "Click Enter Code" in h.toasts[-1], "must wait for the player"
         h.tap(bind); h.run(3); assert h.keys() == (CLEAR if bind == "f8" else []) + EXPECTED, h.keys()
         assert len({t for t, k in h.sent if k != "backspace"}) == 2, "whole code in one call, then enter"
@@ -134,7 +130,7 @@ def test_types_after_the_click():
         h.click(); h.run(5); assert len(h.sent) == n, "only one click counts"
 
 def test_clicks_that_do_not_count():
-    h = Host(); h.focused = True; h.down.add("left mouse button"); h.file = request(h.t); h.run(5)
+    h = Host(); h.focused = True; h.down.add("left mouse button"); h.launch(); h.run(5)
     assert not h.sent, "button held since before"
     h.down.clear(); h.run(1); h.focused = False; h.click(); h.run(2); assert not h.sent, "other program"
     h.focused = True; h.click(); h.run(2); assert not h.sent, "the click that switches to the game"
@@ -143,7 +139,7 @@ def test_clicks_that_do_not_count():
 
 def test_waiting_ends():
     for how in ("timeout", "escape", "match", "button"):
-        h = Host(); h.focused = True; h.file = request(h.t); h.run(2)
+        h = Host(); h.focused = True; h.launch(); h.run(2)
         if how == "timeout": h.run(121)
         if how == "escape": h.tap("escape")
         if how == "match": h.in_match = True; h.run(1); h.in_match = False
@@ -151,13 +147,13 @@ def test_waiting_ends():
         h.run(1); h.click(); h.run(3); assert not h.sent, how
 
 def test_refused_during_a_match():
-    h = Host(); h.focused = h.in_match = True; h.file = request(h.t); h.run(2)
+    h = Host(); h.focused = h.in_match = True; h.launch(); h.run(2)
     assert "Training Browser first" in h.toasts[-1]
     h.in_match = False; h.run(1); h.click(); h.run(3); assert not h.sent
 
 def test_f8_retries_an_interrupted_code():
     for at_once in (True, False):
-        h = Host({"type_at_once": at_once}); h.focused = True; h.file = request(h.t); h.run(2)
+        h = Host({"type_at_once": at_once}); h.focused = True; h.launch(); h.run(2)
         h.fail_after = 5; h.click(); h.run(3); assert len(h.sent) == 5 and "press F8" in h.toasts[-1], h.toasts
         h.fail_after = None; h.focused = False; h.tap("f8"); h.focused = True; h.click(); h.run(1200)
         assert len(h.sent) == 5, "only F8 in the game retries"
@@ -167,23 +163,21 @@ def test_f8_retries_an_interrupted_code():
 def test_f8_does_nothing_without_a_failed_launch():
     h = Host(); h.focused = True; h.tap("f8"); h.run(2); assert not h.sent
     for how in ("opened", "cancelled"):
-        h = Host(); h.focused = True; h.file = request(h.t); h.run(2); h.click()
+        h = Host(); h.focused = True; h.launch(); h.run(2); h.click()
         if how == "cancelled": h.ui("on_settings", "Cancel launch")
         h.run(3); h.in_match = how == "opened"; h.run(2); h.in_match = False
         h.sent.clear(); h.tap("f8"); h.run(3); assert not h.sent, how
 
-def test_bad_or_old_requests_ignored():
-    for f in (request(1000 - 500), request(code="nope"), request(code="up; enter"), b"{broken", b"[]", request(sentAt="x")):
-        h = Host(); h.focused = True; h.file = f; h.run(2); h.click(); h.run(3); assert not h.sent, f
-    h = Host({}, request()); h.focused = True; h.run(2); h.click(); h.run(3); assert not h.sent, "request from before loading"
-    h = Host({"browser_launch": False}); h.focused = True; h.file = request(); h.run(2); h.click(); h.run(3); assert not h.sent
+def test_damaged_recent_list_is_ignored():
+    for bad in ("{broken", "[]", json.dumps([{"code": "up; enter", "name": "x"}, {"code": CODE}, 5])):
+        assert "Launch" not in Host({"recent": bad}).ui("on_window"), bad
 
 def test_no_dashes_option():
-    h = Host({"type_dashes": False}); h.focused = True; h.file = request(h.t); h.run(5); h.click(); h.run(3)
+    h = Host({"type_dashes": False}); h.focused = True; h.launch(); h.run(5); h.click(); h.run(3)
     assert h.keys() == [k for k in EXPECTED if k != "num -"]
 
 def test_idle_does_no_repeated_decoding():
-    h = Host({"recent": json.dumps([{"code": CODE, "name": "x"}])}, request())
+    h = Host()
     n = h.decodes; h.run(60)
     for _ in range(100): h.ui("on_window"); h.ui("on_settings")
     assert h.decodes == n, h.decodes - n

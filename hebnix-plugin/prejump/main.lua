@@ -1,18 +1,13 @@
 -- Prejump Launcher: search prejump.com and open training packs in Rocket League.
 local site = require("prejump")
 local launcher = require("launcher")
-local INBOX = require("inbox")
 
-local POLL_SECONDS = 0.4
-local MAX_AGE_MS = 120000
 local AUTO_DELAY, AUTO_MIN = 0.8, 3
 
 local result, search_error, searching
 local query = {text = "", rank = site.RANKS[1], tag = site.TAGS[1], sort = site.SORTS[1]}
 local searched, searched_key, typed_key, typed_at
-local last_raw, last_request_id
 local recent
-local next_poll = 0
 local capture_target
 local hotkey_down = false
 
@@ -60,30 +55,6 @@ end
 
 local function launch(code, name)
   if launcher.request(code, name) then remember(code, name) end
-end
-
--------------------------------------------------- requests from the browser
-
-local function read_request()
-  local raw = hebnix.read_file(INBOX)
-  -- the file rarely changes, so only decode it when it does
-  if type(raw) ~= "string" or raw == last_raw or #raw > 4096 then return nil end
-  last_raw = raw
-  local ok, req = pcall(hebnix.json_decode, raw)
-  if not ok or type(req) ~= "table" or type(req.id) ~= "string" then return nil end
-  return req
-end
-
-local function poll_browser()
-  local req = read_request()
-  if not req or req.id == last_request_id then return end
-  last_request_id = req.id
-  local age = type(req.sentAt) == "number" and hebnix.unix_millis() - req.sentAt or math.huge
-  if age > MAX_AGE_MS or age < -MAX_AGE_MS then return end
-  local code = site.normalize_code(req.code)
-  if not code then return hebnix.log("Ignored a browser request without a valid pack code") end
-  local name = type(req.name) == "string" and req.name:gsub("%c", " "):sub(1, 80) or ""
-  launch(code, name ~= "" and name or code)
 end
 
 ----------------------------------------------------------------------- UI
@@ -182,7 +153,6 @@ local function on_settings(ui)
   ui.label("If your click is not noticed or typing is interrupted, press the type code key with the code box open.")
   ui.checkbox("type_at_once", "Enter the whole code at once (turn off if characters go missing)", true)
   ui.checkbox("type_dashes", "Type the dashes in pack codes", true)
-  ui.checkbox("browser_launch", "Accept launches from the browser extension", true)
 end
 
 local function tick_binds()
@@ -201,12 +171,7 @@ local function tick_binds()
 end
 
 return {
-  on_load = function()
-    load_recent()
-    -- a request that was already there is old news, not a new click
-    local req = read_request()
-    last_request_id = req and req.id
-  end,
+  on_load = load_recent,
   on_unload = function()
     launcher.cancel()
     hebnix.window.close()
@@ -214,11 +179,6 @@ return {
   on_tick = function()
     tick_binds()
     launcher.tick()
-    local t = hebnix.monotonic_seconds()
-    if t >= next_poll then
-      next_poll = t + POLL_SECONDS
-      if hebnix.get_bool("browser_launch", true) then poll_browser() end
-    end
   end,
   on_http_response = function(id, status, body) site.on_http_response(id, status, body) end,
   on_window = on_window,
