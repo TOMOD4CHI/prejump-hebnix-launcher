@@ -1,12 +1,17 @@
--- Types a pack code into Rocket League's Training Browser.
+-- Opens a pack from its code, in one of two ways.
 --
--- Neither the game's StatsAPI nor Hebnix has a "load this pack" command, and the
--- arrow keys, Tab and Page Down do not reach the Enter Code button. So a launch assumes that button is
--- on screen: the player clicks it, then we type the code and press Enter.
+-- Full Hebnix with hebnix-patch/prejump-launch.lua applied: the game opens the pack
+-- itself and answers with a PrejumpLaunch event.
+--
+-- Hebnix Lite, or no patch: the game ignores that command. Neither its StatsAPI nor
+-- Hebnix has a "load this pack" command, and the arrow keys, Tab and Page Down do not
+-- reach the Enter Code button. So after ANSWER_TTL the launch assumes that button is on
+-- screen: the player clicks it, then we type the code and press Enter.
 -- Hebnix itself refuses synthetic keys during a match or when Rocket League is
 -- not the focused window, and any such error while typing stops the launch.
 local M = {}
 
+local ANSWER_TTL = 1        -- how long the game has to answer a direct launch
 local CLICK_TTL = 120       -- forget a launch whose Enter Code click never came
 local FOCUS_SETTLE = 0.3    -- the click that switches to the game must not count
 local CLICK_SETTLE = 0.6    -- the code box needs a moment to open
@@ -16,6 +21,7 @@ local CLEAR_KEYS = 24       -- backspaces that empty a half-typed code box
 local WAIT_POLL = 0.1       -- how often to check that the game has focus
 local BINDS = {"left mouse button", "controller_x"}
 
+local asking             -- {code, name, expires}: sent to the game, no answer yet
 local pending            -- {code, name, expires}: waiting for the click
 local run                -- {steps, i, due, name}: typing
 local last               -- {code, name}: what the type key types, never by itself
@@ -56,7 +62,7 @@ local function in_game(state)
 end
 
 function M.type_key() return hebnix.get_string("type_key", "f8") end
-function M.is_busy() return pending ~= nil or run ~= nil end
+function M.is_busy() return asking ~= nil or pending ~= nil or run ~= nil end
 
 -- The top-row digit keys type symbols on some layouts (AZERTY), so digits and
 -- dashes go through the numpad, which types the same thing everywhere.
@@ -71,23 +77,45 @@ function M.code_keys(code, dashes)
   return keys
 end
 
+local function wait_for_click(code, name)
+  pending = {code = code, name = name, expires = now() + CLICK_TTL}
+  focus_since, next_check = nil, 0
+  read_binds()
+  say("Click Enter Code to open " .. name)
+end
+
 function M.request(code, name)
-  if run then say("Already opening a pack"); return false end
+  if run or asking then say("Already opening a pack"); return false end
   if probe() == "match" then
-    say("Open the Training Browser first, then launch the pack again")
+    say("Leave the match or freeplay first, then launch the pack again")
     return false
   end
-  pending = {code = code, name = name, expires = now() + CLICK_TTL}
-  focus_since, next_check, confirm_until = nil, 0, nil
-  read_binds()
+  pending, confirm_until = nil, nil
   hebnix.window.close()  -- it could cover the Enter Code button
-  say("Click Enter Code to open " .. name)
+  if hebnix.get_bool("direct_launch", true) then
+    asking = {code = code, name = name, expires = now() + ANSWER_TTL}
+    M.status = "Opening " .. name
+    hebnix.stats_send("LoadReplay", {PrejumpCode = code})
+  else
+    wait_for_click(code, name)
+  end
   return true
 end
 
+-- Only the patched game sends this. A late answer still stops the wait for a click.
+function M.on_accepted()
+  local pack = asking or pending
+  if not pack then return end
+  asking, pending = nil, nil
+  last = {code = pack.code, name = pack.name}
+  confirm_until = now() + 30
+  pressed(M.type_key())
+  say("Opening " .. pack.name)
+end
+
 function M.cancel()
-  if pending or run then M.status = "Launch cancelled" end
-  pending, run, last, confirm_until = nil, nil, nil, nil
+  if M.is_busy() then M.status = "Launch cancelled" end
+  asking, pending, run, last, confirm_until = nil, nil, nil, nil, nil
 end
 
 -- Hebnix cannot hold Ctrl, so there is no pasting. Sending every key in one call
@@ -163,6 +191,14 @@ end
 function M.tick()
   local t = now()
   if run then return tick_run(t) end
+  if asking then
+    if t > asking.expires then
+      local pack = asking
+      asking = nil
+      wait_for_click(pack.code, pack.name)
+    end
+    return
+  end
   if pending then return tick_pending(t) end
   if confirm_until then
     if hebnix.in_match() then
