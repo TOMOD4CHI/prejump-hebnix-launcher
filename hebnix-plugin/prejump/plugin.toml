@@ -1,4 +1,5 @@
 name = "Prejump Launcher"
+author = "T0M0D4CHI"
 version = "1.0.0"
 entry = "main.lua"
 
