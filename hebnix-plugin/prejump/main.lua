@@ -144,7 +144,7 @@ local function on_settings(ui)
   draw_status(ui)
   if ui.button("Open pack search") then toggle_window() end
   ui.separator()
-  ui.label("With the Prejump patch in the game: press Launch from any menu and the pack opens.")
+  ui.label("With the load-training-pack patch in the game: press Launch from any menu and the pack opens.")
   ui.label("Without it: open the Training Browser (Play > Training > Custom Training),")
   ui.label("launch a pack, then click Enter Code. The plugin types the code and starts the pack.")
   ui.separator()
@@ -152,7 +152,7 @@ local function on_settings(ui)
   bind_row(ui, "window_key", "Search window key", "f7")
   bind_row(ui, "type_key", "Type code key", "f8")
   ui.label("If your click is not noticed or typing is interrupted, press the type code key with the code box open.")
-  ui.checkbox("direct_launch", "Open packs directly when the Prejump patch is applied", true)
+  ui.checkbox("direct_launch", "Open packs directly when the load-training-pack patch is applied", true)
   ui.checkbox("type_at_once", "Enter the whole code at once (turn off if characters go missing)", true)
   ui.checkbox("type_dashes", "Type the dashes in pack codes", true)
 end
@@ -182,7 +182,7 @@ return {
     tick_binds()
     launcher.tick()
   end,
-  on_game_event = function(name) if name == "PrejumpLaunch" then launcher.on_accepted() end end,
+  on_game_event = function(name) if name == "TrainingPackLaunch" then launcher.on_accepted() end end,
   on_http_response = function(id, status, body) site.on_http_response(id, status, body) end,
   on_window = on_window,
   on_settings = on_settings,

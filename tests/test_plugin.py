@@ -83,7 +83,7 @@ class Host:
         for _ in range(int(seconds / 0.033)):
             self.t += 0.033
             if getattr(self, "answers", 1e9) <= self.t:
-                del self.answers; self.p[b"on_game_event"](b"PrejumpLaunch", self.to_lua({"data": {"Accepted": True}}))
+                del self.answers; self.p[b"on_game_event"](b"TrainingPackLaunch", self.to_lua({"data": {"Accepted": True}}))
             self.p[b"on_tick"]()
 
     def tap(self, key):
@@ -157,7 +157,7 @@ def test_waiting_ends():
 def test_patched_game_opens_the_pack():
     for focused in (True, False):
         h = Host(); h.patched, h.focused, h.window = True, focused, True; h.launch(); h.run(3)
-        assert h.commands == [("LoadReplay", {"PrejumpCode": CODE})] and not h.window, h.commands
+        assert h.commands == [("LoadReplay", {"TrainingCode": CODE})] and not h.window, h.commands
         assert "Opening" in h.toasts[-1] and not any("Click" in x for x in h.toasts), h.toasts
         h.focused = True; h.run(1); h.click(); h.run(3); assert not h.sent, "nothing is typed"
         h.in_match = True; h.run(1); assert "Training pack loaded" in h.ui("on_settings")
@@ -169,7 +169,7 @@ def test_direct_launch_can_be_turned_off():
     h.run(1); h.click(); h.run(3); assert h.keys() == EXPECTED
 
 def test_late_and_stray_answers():
-    answer = lambda h: h.p[b"on_game_event"](b"PrejumpLaunch", h.to_lua({}))
+    answer = lambda h: h.p[b"on_game_event"](b"TrainingPackLaunch", h.to_lua({}))
     h = Host(); h.focused = True; answer(h); h.tap("f8"); h.run(2); assert not h.sent and not h.toasts, "never asked"
     h.launch(); h.run(5); answer(h); h.run(1); h.click(); h.run(3); assert not h.sent, "late answer"
     h = Host(); h.focused = True; h.launch(); h.ui("on_settings", "Cancel launch"); answer(h); h.run(5)

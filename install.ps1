@@ -15,10 +15,10 @@ Write-Output "Plugin installed to $target"
 if ($Patch) {
     $patches = Join-Path $HebnixDir 'patches'
     New-Item -ItemType Directory -Force $patches | Out-Null
-    Copy-Item (Join-Path $PSScriptRoot 'hebnix-patch\prejump-launch.lua') $patches -Force
+    Copy-Item (Join-Path $PSScriptRoot 'hebnix-patch\load-training-pack.lua') $patches -Force
     # Hebnix shows its Dev patches window at startup while this empty file exists
     New-Item -ItemType File -Force (Join-Path $patches '.dev-patches-shown') | Out-Null
     Write-Output "Patch copied to $patches. It is NOT applied yet:"
-    Write-Output "  close Rocket League, restart Hebnix, press Apply next to prejump-launch in the Dev patches window."
+    Write-Output "  close Rocket League, restart Hebnix, press Apply next to load-training-pack in the Dev patches window."
 }
 Write-Output "Next: in Hebnix, open Plugins, reload, and turn on Prejump Launcher."

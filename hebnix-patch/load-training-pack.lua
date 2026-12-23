@@ -1,23 +1,25 @@
--- Prejump Launcher: open a training pack from its code. Full Hebnix only (Dev patches).
+-- Load training pack: open a custom training pack from its code, from any menu.
 --
--- The plugin sends the Stats API command LoadReplay with {PrejumpCode = "XXXX-XXXX-XXXX-XXXX"}.
+-- A plugin calls hebnix.stats_send("LoadReplay", {TrainingCode = "XXXX-XXXX-XXXX-XXXX"}) and gets a
+-- TrainingPackLaunch event back once the game has taken the code.
+--
 -- SocketCommand_LoadReplay_TA.CanApply sees that key first, and does what the Training Browser does:
 --
---   if (CommandJson.HasKey("PrejumpCode")) {
---     Filename = CommandJson.GetStringValue("PrejumpCode");
+--   if (CommandJson.HasKey("TrainingCode")) {
+--     Filename = CommandJson.GetStringValue("TrainingCode");
 --     if (Store.GetObject(class'GFxData_TrainingModeBrowser_TA') == None)
 --       Store.CreateObject(class'GFxData_TrainingModeBrowser_TA');
 --     Pack = Store.CreateObject(class'GFxData_TrainingMode_TA');
 --     if (Pack == None) return false;
 --     Pack.SaveData.TrainingData.Code = Filename;
 --     Pack.Play('None', true);          // downloads, saves and opens the pack
---     Path = "{\"Event\":\"PrejumpLaunch\",\"Data\":{\"Accepted\":true}}";
---     Exporter.SendDataToSockets(Path); // tells the plugin that the patch is here
+--     Path = "{\"Event\":\"TrainingPackLaunch\",\"Data\":{\"Accepted\":true}}";
+--     Exporter.SendDataToSockets(Path); // tells plugins that the patch is here
 --     return false;                     // there is no replay to load
 --   }
 --
 -- A game without this patch finds no FileName or Path in the command and ignores it, so
--- the plugin can always send it. A real LoadReplay command works as before.
+-- a plugin can always send it. A real LoadReplay command works as before.
 --
 -- The function has no local variables to spare, so the CommandJson parameter, not needed
 -- after its code is read, holds Pack. Filename and Path belong to this one command object.
@@ -38,7 +40,7 @@ local DEFAULT, NONE = "\x48", "\x2a"
 -- the game runs `if (ReplayViewer 0xce None) ReplayViewer.SetSlomo(..)` in SocketCommand_GameSpeed_TA.Apply
 local function is_none(object) return E("\xcf", object, NONE, "\x16") end
 -- a line in Launch.log, written the way the original function logs its error
-local function log(text) return E("\xe7", str("Prejump: " .. text), "\x21" .. name("StatsAPI"), DEFAULT, "\x16") end
+local function log(text) return E("\xe7", str("LoadTrainingPack: " .. text), "\x21" .. name("StatsAPI"), DEFAULT, "\x16") end
 
 -- target.member; `result` is the member's value property, NULL when it is not used
 local function ctx(target, member, result) return E("\x19\x00", target, u16(mem(member)), result, "\x00", member) end
@@ -59,7 +61,7 @@ local store = get(shell, "ProjectX.GFxShell_X.DataStore")
 
 local code, reply = var("SocketCommand_LoadReplay_TA.Filename"), var("SocketCommand_LoadReplay_TA.Path")
 local json, pack = param("CommandJson"), param("CommandJson")
-local key = str("PrejumpCode")
+local key = str("TrainingCode")
 local function create(path) return stmt(ask(store, STORE .. ".CreateObject", E(class(path), DEFAULT, DEFAULT))) end
 
 local training = get(get(pack, PACK .. ".SaveData"), "SaveData_GameEditor_Training_TA.TrainingData")
@@ -82,7 +84,7 @@ local head = assemble({
   { "stmt", E("\x0f", stmt(get(training, "TrainingEditorData_TA.Code")), code) },
   { "stmt", stmt(ctx(pack, call(PACK .. ".Play", E("\x21" .. name("None"), "\x27")), NULL)) },
   { "stmt", log("sent to Play") },
-  { "stmt", E("\x0f", reply, str('{"Event":"PrejumpLaunch","Data":{"Accepted":true}}')) },
+  { "stmt", E("\x0f", reply, str('{"Event":"TrainingPackLaunch","Data":{"Accepted":true}}')) },
   { "stmt", stmt(ctx(exporter, call("MatchStatsExporter_TA.SendDataToSockets", reply), NULL)) },
   { "stmt", RETURN_FALSE },
   { "lbl", "replay" },

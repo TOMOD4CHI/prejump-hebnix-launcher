@@ -1,7 +1,7 @@
 -- Opens a pack from its code, in one of two ways.
 --
--- With hebnix-patch/prejump-launch.lua in the game: it opens the pack itself and
--- answers with a PrejumpLaunch event. Applying needs full Hebnix, but it stays on Lite.
+-- With hebnix-patch/load-training-pack.lua in the game: it opens the pack itself and
+-- answers with a TrainingPackLaunch event. Applying needs full Hebnix, but it stays on Lite.
 --
 -- Without the patch: the game ignores that command. Neither its StatsAPI nor
 -- Hebnix has a "load this pack" command, and the arrow keys, Tab and Page Down do not
@@ -95,7 +95,7 @@ function M.request(code, name)
   if hebnix.get_bool("direct_launch", true) then
     asking = {code = code, name = name, expires = now() + ANSWER_TTL}
     M.status = "Opening " .. name
-    hebnix.stats_send("LoadReplay", {PrejumpCode = code})
+    hebnix.stats_send("LoadReplay", {TrainingCode = code})
   else
     wait_for_click(code, name)
   end

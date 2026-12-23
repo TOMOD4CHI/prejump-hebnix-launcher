@@ -20,21 +20,24 @@ a second it asks for the click instead.
 
 ## Direct launch (needs the patch)
 
-The patch (`hebnix-patch/prejump-launch.lua`) makes the game's `LoadReplay` Stats API command accept a pack code.
+The patch (`hebnix-patch/load-training-pack.lua`) makes the game's `LoadReplay` Stats API command accept a pack code.
 It changes one function in Rocket League's `TAGame.upk`. Easy Anti-Cheat runs with the game, and nobody can
 promise that a changed game file is safe for your account.
 
 1. Run `powershell -ExecutionPolicy Bypass -File install.ps1 -Patch`.
 2. In Hebnix, open Settings > System and set the edition to **Hebnix**. The full edition may also set up its own game patches.
 3. Close Rocket League, then quit Hebnix from its tray icon and start it again. The Dev patches window opens by itself.
-4. Press **Apply** next to `prejump-launch`. It must then say **applied**.
+4. Press **Apply** next to `load-training-pack`. It must then say **applied**.
 5. Start the game.
+
+If you applied this patch under its earlier name, `prejump-launch`, press **Remove** next to that one first: two patches
+cannot change the same function. Then delete `prejump-launch.lua` from `%APPDATA%\Hebnix\patches`.
 
 Closing the Dev patches window hides it for good. To get it back, run step 1 again and restart Hebnix, or hold Ctrl
 and press up, up, down, down, left, right, left, right in Hebnix (this only works while no web page part has the focus).
 
 If launches still ask for the click, look in `Launch.log`: "missing FileName or Path" means the patch is not applied, and
-lines starting with "Prejump:" show how far a patched launch got.
+lines starting with "LoadTrainingPack:" show how far a patched launch got.
 
 The patch stays in the game when you switch back to Hebnix Lite, so direct launch keeps working there. Lite does not
 put it back after a game update or a file verify, though; for that, switch to full Hebnix and apply it again.
