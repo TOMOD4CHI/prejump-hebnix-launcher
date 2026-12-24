@@ -71,3 +71,10 @@ is typed stops the launch.
 
     pip install lupa
     python tests/test_plugin.py
+
+## Publishing
+
+    python publishing/package.py
+
+builds `dist/training-pack-launcher-<version>.zip`, the file to upload at hebnix.com/upload. The text and image for
+the page are `publishing/listing.md` and `publishing/thumbnail.png`. The game patch is not in the zip.
