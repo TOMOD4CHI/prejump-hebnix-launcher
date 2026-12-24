@@ -16,4 +16,5 @@ out.parent.mkdir(exist_ok=True)
 with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
     for name in FILES:
         z.write(PLUGIN / name, f"{PLUGIN.name}/{name}")
+    z.write(ROOT / "LICENSE", f"{PLUGIN.name}/LICENSE.txt")
 print(out, out.stat().st_size, "bytes")

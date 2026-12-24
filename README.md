@@ -91,3 +91,7 @@ is typed stops the launch.
 builds `dist/training-pack-launcher-<version>.zip`, the file to upload at hebnix.com/upload. The text and image for
 the page are `publishing/listing.md` and `publishing/thumbnail.png` (made from `thumbnail.html`), with `ss2.png` and
 `ss1.png` as additional images. The game patch is not in the zip.
+
+## License
+
+The code is under the [MIT license](LICENSE). Rocket League and Prejump names and artwork belong to their owners.
