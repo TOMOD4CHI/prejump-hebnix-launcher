@@ -1,11 +1,13 @@
-# Prejump training packs in Rocket League, through Hebnix
+# Training Pack Launcher for Hebnix
 
-A Hebnix plugin (`hebnix-plugin/prejump`) that searches prejump.com in a window and opens packs.
+A Hebnix plugin (`hebnix-plugin/training-pack-launcher`) that searches prejump.com in a window and opens packs.
+Unofficial: not made or endorsed by Prejump. It was called Prejump Launcher up to 1.1.0; delete the old
+`%APPDATA%\Hebnix\plugins\prejump` folder when you update, or both copies answer the same keys.
 
 ## Install
 
 1. Run `powershell -ExecutionPolicy Bypass -File install.ps1`.
-2. In Hebnix, open Plugins, reload, and turn on **Prejump Launcher**.
+2. In Hebnix, open Plugins, reload, and turn on **Training Pack Launcher**.
 
 The same plugin works in both editions of Hebnix. What matters is whether the game has the patch:
 

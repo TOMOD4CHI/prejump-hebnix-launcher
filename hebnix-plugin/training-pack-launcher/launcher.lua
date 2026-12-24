@@ -1,6 +1,6 @@
 -- Opens a pack from its code, in one of two ways.
 --
--- With hebnix-patch/load-training-pack.lua in the game: it opens the pack itself and
+-- With the load-training-pack patch in the game: it opens the pack itself and
 -- answers with a TrainingPackLaunch event. This works on Hebnix Lite too.
 --
 -- Without the patch: the game ignores that command. Neither its StatsAPI nor

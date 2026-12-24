@@ -1,4 +1,5 @@
--- Prejump Launcher: search prejump.com and open training packs in Rocket League.
+-- Training Pack Launcher: search prejump.com and open training packs in Rocket League.
+-- Unofficial: not made or endorsed by Prejump.
 local site = require("prejump")
 local launcher = require("launcher")
 
@@ -61,7 +62,7 @@ end
 
 local function toggle_window()
   if hebnix.window.is_open() then return hebnix.window.close() end
-  hebnix.window.open({title = "Prejump training packs", width = 560, height = 640,
+  hebnix.window.open({title = "Training Pack Launcher", width = 560, height = 640,
     close_button = true, opacity = 0.96})
 end
 
@@ -144,9 +145,10 @@ local function on_settings(ui)
   draw_status(ui)
   if ui.button("Open pack search") then toggle_window() end
   ui.separator()
-  ui.label("With the load-training-pack patch in the game: press Launch from any menu and the pack opens.")
-  ui.label("Without it: open the Training Browser (Play > Training > Custom Training),")
-  ui.label("launch a pack, then click Enter Code. The plugin types the code and starts the pack.")
+  ui.label("Open the Training Browser (Play > Training > Custom Training), launch a pack here,")
+  ui.label("then click Enter Code in the game. The plugin types the code and starts the pack.")
+  ui.label("If your game has the load-training-pack patch, packs open from any menu without that click.")
+  ui.colored_label("#8f9baa", "Packs come from prejump.com. Unofficial: not made or endorsed by Prejump.")
   ui.separator()
   ui.heading("Options")
   bind_row(ui, "window_key", "Search window key", "f7")

@@ -1,0 +1,4 @@
+name = "Training Pack Launcher"
+author = "T0M0D4CHI"
+version = "1.2.0"
+entry = "main.lua"

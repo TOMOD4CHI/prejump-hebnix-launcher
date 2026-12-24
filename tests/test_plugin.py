@@ -3,7 +3,8 @@ The live search test talks to prejump.com; skip it with --offline."""
 import json, os, pathlib, re, sys, urllib.error, urllib.request
 from lupa import lua54
 
-ROOT = pathlib.Path(__file__).resolve().parent.parent / "hebnix-plugin" / "prejump"
+ROOT = pathlib.Path(os.environ.get("PLUGIN_DIR") or   # to test an unpacked zip
+    pathlib.Path(__file__).resolve().parent.parent / "hebnix-plugin" / "training-pack-launcher")
 VALID_KEYS = set("abcdefghijklmnopqrstuvwxyz0123456789") | {"up", "down", "left", "right", "enter", "escape",
     "tab", "space", "backspace", "page up", "page down", "home", "end", "f7", "f8", "num -"} | {f"num {i}" for i in range(10)}
 CODE = "C14D-16A4-3598-DECE"
