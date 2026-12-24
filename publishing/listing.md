@@ -6,6 +6,7 @@
 - **Version:** 1.2.0
 - **File:** `dist/training-pack-launcher-1.2.0.zip`
 - **Thumbnail:** `publishing/thumbnail.png`
+- **Additional images:** `publishing/ss2.png`, then `publishing/ss1.png`
 
 ## Short description
 

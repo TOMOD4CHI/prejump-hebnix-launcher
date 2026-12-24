@@ -1,8 +1,20 @@
 # Training Pack Launcher for Hebnix
 
+![Training Pack Launcher](publishing/thumbnail.png)
+
 A Hebnix plugin (`hebnix-plugin/training-pack-launcher`) that searches prejump.com in a window and opens packs.
 Unofficial: not made or endorsed by Prejump. It was called Prejump Launcher up to 1.1.0; delete the old
 `%APPDATA%\Hebnix\plugins\prejump` folder when you update, or both copies answer the same keys.
+
+## Screenshots
+
+The search window (F7) over the game:
+
+![Search window with a list of training packs, over the Rocket League main menu](publishing/ss2.png)
+
+The plugin's settings in Hebnix:
+
+![Plugin settings with the two keys and three options](publishing/ss1.png)
 
 ## Install
 
@@ -77,4 +89,5 @@ is typed stops the launch.
     python publishing/package.py
 
 builds `dist/training-pack-launcher-<version>.zip`, the file to upload at hebnix.com/upload. The text and image for
-the page are `publishing/listing.md` and `publishing/thumbnail.png`. The game patch is not in the zip.
+the page are `publishing/listing.md` and `publishing/thumbnail.png` (made from `thumbnail.html`), with `ss2.png` and
+`ss1.png` as additional images. The game patch is not in the zip.
