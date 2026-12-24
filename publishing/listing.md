@@ -31,7 +31,9 @@ Features:
 Good to know:
 - After you press Launch, your next click in the game counts as Enter Code, so click nothing else first. Escape cancels.
 - It doesn't launch during a match or freeplay, because Hebnix blocks key presses there.
-- If your game has the load-training-pack patch, packs open from any menu without the Enter Code click. The patch isn't included, and the plugin doesn't change game files.
+- The plugin doesn't change game files.
 - Your searches are sent to prejump.com.
 
-Unofficial: not made or endorsed by Prejump. All packs belong to their creators.
+Coming to full Hebnix: packs that open from any menu, without the Enter Code click. My pull request for it is merged and should be in a future release: https://github.com/HebnixRL/Hebnix-Public/pull/139
+
+Unofficial plugin, not affiliated with Prejump.
